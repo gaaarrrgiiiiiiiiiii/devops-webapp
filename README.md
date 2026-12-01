@@ -6,6 +6,8 @@
 
 DevOps Runner is an HTML5 Canvas game about keeping a production cluster online. Jump over ground hazards, duck under flying attacks, and collect power-ups as the game speeds up. The score climbs while you play, and the simulated SLA drops from 99.999% to 0% if the cluster crashes.
 
+![DevOps Runner gameplay showing the bot mid-jump, an incoming obstacle, and the block guide below the play area](assets/devops-runner.png)
+
 ## How to play
 
 Select **Deploy to Prod** to start the game.
