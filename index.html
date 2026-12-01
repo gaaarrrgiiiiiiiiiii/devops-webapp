@@ -238,27 +238,49 @@
             background: rgba(56, 189, 248, 0.3);
         }
 
-        .legend-bar {
-            display: flex;
-            justify-content: space-around;
+        .block-guide {
+            display: grid;
             background: rgba(2, 6, 23, 0.4);
-            padding: 10px;
             border-radius: 8px;
             font-size: 0.8rem;
-            color: var(--text-dim);
-            flex-wrap: wrap;
-            gap: 10px;
         }
 
-        .legend-item {
+        .guide-row {
+            display: grid;
+            grid-template-columns: 7rem minmax(0, 1fr);
+            align-items: baseline;
+            gap: 8px 12px;
+            padding: 10px 12px;
+        }
+
+        .guide-row + .guide-row {
+            border-top: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .guide-row h2 {
+            font-size: 0.85rem;
+            color: var(--text-main);
+        }
+
+        .guide-blocks {
             display: flex;
-            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            list-style: none;
+            color: var(--text-dim);
+        }
+
+        .guide-blocks li {
+            display: flex;
+            align-items: baseline;
             gap: 6px;
         }
 
-        .legend-icon {
-            width: 12px;
-            height: 12px;
+        .block-swatch {
+            display: inline-block;
+            flex: 0 0 10px;
+            height: 10px;
+            background: var(--block-color);
             border-radius: 3px;
         }
 
@@ -293,6 +315,12 @@
             }
             .header h1 {
                 font-size: 1.6rem;
+            }
+        }
+
+        @media (max-width: 540px) {
+            .guide-row {
+                grid-template-columns: minmax(0, 1fr);
             }
         }
     </style>
@@ -361,12 +389,31 @@
             <div id="touchJump" class="touch-btn" style="border-color: var(--accent-cyan);">▲ JUMP</div>
         </div>
 
-        <div class="legend-bar">
-            <div class="legend-item"><div class="legend-icon" style="background: #22c55e;"></div> ✔ Test Passed (+100)</div>
-            <div class="legend-item"><div class="legend-icon" style="background: #38bdf8;"></div> 🐳 Docker (Shield)</div>
-            <div class="legend-item"><div class="legend-icon" style="background: #a855f7;"></div> ☸ K8s (2x Score)</div>
-            <div class="legend-item"><div class="legend-icon" style="background: #eab308;"></div> 🚀 Turbo Build (Invincible)</div>
-        </div>
+        <section class="block-guide" aria-label="Obstacle and power-up guide">
+            <div class="guide-row">
+                <h2>Jump over</h2>
+                <ul class="guide-blocks" role="list">
+                    <li><span class="block-swatch" style="--block-color: var(--accent-red)" aria-hidden="true"></span>404</li>
+                    <li><span class="block-swatch" style="--block-color: #f97316" aria-hidden="true"></span>GIT CONFLICT</li>
+                </ul>
+            </div>
+            <div class="guide-row">
+                <h2>Duck under</h2>
+                <ul class="guide-blocks" role="list">
+                    <li><span class="block-swatch" style="--block-color: #e11d48" aria-hidden="true"></span>OOM KILL</li>
+                    <li><span class="block-swatch" style="--block-color: #c084fc" aria-hidden="true"></span>DDoS</li>
+                </ul>
+            </div>
+            <div class="guide-row">
+                <h2>Collect</h2>
+                <ul class="guide-blocks" role="list">
+                    <li><span class="block-swatch" style="--block-color: var(--accent-green)" aria-hidden="true"></span>✔ Test Pass (+100)</li>
+                    <li><span class="block-swatch" style="--block-color: var(--accent-cyan)" aria-hidden="true"></span>🐳 Docker Shield (one hit)</li>
+                    <li><span class="block-swatch" style="--block-color: var(--accent-purple)" aria-hidden="true"></span>☸ K8s Pod (2× score)</li>
+                    <li><span class="block-swatch" style="--block-color: var(--accent-yellow)" aria-hidden="true"></span>🚀 Turbo Rocket (invincibility)</li>
+                </ul>
+            </div>
+        </section>
     </div>
 
     <script>
