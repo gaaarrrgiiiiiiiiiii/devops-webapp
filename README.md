@@ -1,19 +1,17 @@
 # ⚡ DevOps WebApp & CI/CD Pipeline
 
-![CI Pipeline Status](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-blue?style=for-the-badge&logo=githubactions)
-![Slack ChatOps](https://img.shields.io/badge/ChatOps-Slack%20Alerts-4A154B?style=for-the-badge&logo=slack)
-![Deployment](https://img.shields.io/badge/CD-Netlify%20Deploys-00C7B7?style=for-the-badge&logo=netlify)
+[![CI Pipeline](https://github.com/gaaarrrgiiiiiiiiiii/devops-webapp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gaaarrrgiiiiiiiiiii/devops-webapp/actions/workflows/ci.yml)
 
-A full-stack DevOps Automation demonstration project combining an interactive HTML5 Canvas game ("**DevOps Runner**") with a complete **CI/CD Pipeline** and **Slack ChatOps** notifications.
+A static HTML5 Canvas game with GitHub Actions browser tests, optional Slack notifications, and Netlify build configuration.
 
 ---
 
-## 🚀 Live Demo & Game Overview
+## 🚀 Game Overview
 
 **DevOps Runner** is a Chrome Dino-inspired browser game where you control a DevOps Deploy Bot defending production cluster uptime!
 
 ### 🎮 Game Features & Controls
-- **Goal**: Maintain 99.999% SLA Uptime score as game speed increases over time.
+- **Goal**: Keep the cluster running as game speed increases. The simulated SLA reads 99.999% while the cluster is up and drops to 0% during an outage.
 - **Controls**:
   - `SPACE` / `▲ UP Arrow`: Jump over low obstacles.
   - `▼ DOWN Arrow`: Duck under high OOM & DDoS attacks.
@@ -31,80 +29,25 @@ A full-stack DevOps Automation demonstration project combining an interactive HT
 
 ---
 
-## 🔄 CI/CD Pipeline Architecture
+## 🔄 CI and deployment
 
-```
-Code Change (git push)
-        │
-        ▼
-   GitHub Repo (main branch)
-        │
-        ▼
-   GitHub Actions CI (.github/workflows/ci.yml)
-        ├── Code Checkout (actions/checkout@v4)
-        └── Build & HTML Validation
-        │
-        ▼
-   Slack ChatOps Notification (#ci-cd-alerts)
-        ├── ✅ Success Alert (if build succeeds)
-        └── ❌ Failure Alert (if build fails)
-        │
-        ▼
-   Netlify Continuous Deployment (CD)
-        └── Automatic live site update
+GitHub Actions builds the site and runs the Chromium tests on pushes and pull requests targeting `main`. If you want these tests to gate production changes, require the `test` status check on pull requests before merging into `main`.
+
+### Slack notifications
+
+Create a Slack incoming webhook for your alerts channel. In the repository’s **Settings → Secrets and variables → Actions**, save the webhook as `SLACK_WEBHOOK_URL`. On pushes to `main`, the separate notification job reports whether the tests passed and checks Slack’s response. An unset secret records a notice and lets CI run without Slack.
+
+### Netlify
+
+1. In [Netlify](https://app.netlify.com/), link this GitHub repository to the intended site and set the production branch to `main`.
+2. Confirm Git builds are active. The checked-in `netlify.toml` runs `npm run build` and publishes `dist`. Netlify runs this build independently of GitHub Actions.
+3. After a deploy, copy the production URL from Netlify and verify that it serves the expected full commit SHA.
+
+```bash
+npm run check:deployment -- <live-URL> <full-commit-SHA>
 ```
 
----
-
-## 🛠️ Setup Instructions
-
-### 1. GitHub Actions CI Configuration
-The project includes `.github/workflows/ci.yml` configured to trigger on `push` and `pull_request` to `main`:
-
-```yaml
-name: CI Pipeline
-
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Build
-        run: |
-          echo "Build started"
-          test -f index.html
-          echo "Build successful"
-
-      - name: Success notification
-        if: success()
-        run: |
-          curl -X POST \
-          -H 'Content-type: application/json' \
-          --data '{"text":"✅ CI Build Successful for devops-webapp"}' \
-          "${{ secrets.SLACK_WEBHOOK_URL }}"
-```
-
-### 2. Slack Webhook Configuration (Secrets)
-1. Create a Slack App with **Incoming Webhooks** enabled for channel `#ci-cd-alerts`.
-2. Copy your Webhook URL.
-3. In GitHub Repository -> **Settings** -> **Secrets and variables** -> **Actions**:
-   - Add new secret: `SLACK_WEBHOOK_URL` = `https://hooks.slack.com/services/...`
-
-### 3. Netlify Deployment (CD)
-1. Import repository on [Netlify](https://app.netlify.com/).
-2. Set Publish Directory to `.` and leave Build Command empty.
-3. Every push to `main` will automatically trigger a Netlify deployment!
+The command checks for the game canvas and matches the commit embedded by the build.
 
 ---
 
@@ -114,21 +57,20 @@ jobs:
 devops-webapp/
 ├── index.html                  # DevOps Runner single-file Canvas web app
 ├── README.md                   # Project documentation & pipeline guide
-└── .github/
-    └── workflows/
-        └── ci.yml              # GitHub Actions CI workflow with Slack alerts
+├── netlify.toml                # Netlify build settings
+├── scripts/                    # Build and deployment verification
+├── tests/                      # Chromium regression tests
+└── .github/workflows/ci.yml     # GitHub Actions tests and Slack alerts
 ```
 
 ---
 
 ## 💻 Running Locally
 
-Simply open `index.html` in any modern web browser, or launch using VS Code Live Server:
+Open `index.html` in a modern browser to play. With Node.js 22, run the same tests as CI:
 
 ```bash
-# Clone repository
-git clone https://github.com/gaaarrrgiiiiiiiiiii/devops-webapp.git
-
-# Open index.html directly
-start index.html   # Windows
+npm ci
+npx playwright install chromium
+npm test
 ```

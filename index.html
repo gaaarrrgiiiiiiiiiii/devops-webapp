@@ -116,6 +116,7 @@
         }
 
         .stat-value.green { color: var(--accent-green); }
+        .stat-value.red { color: var(--accent-red); }
         .stat-value.purple { color: var(--accent-purple); }
         .stat-value.yellow { color: var(--accent-yellow); }
 
@@ -299,7 +300,7 @@
 <body>
 
     <div class="header">
-        <h1>⚡ DEVOPS RUNNER - CI/CD Pipeline Working!</h1>
+        <h1>⚡ DEVOPS RUNNER</h1>
         <p>Maintain 99.999% Production Uptime! Jump over bugs, duck under OOM kills, & collect green builds!</p>
     </div>
 
@@ -379,8 +380,14 @@
             init() {
                 if (!this.ctx) {
                     const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
+                    if (!AudioContext) return;
+                    try {
+                        this.ctx = new AudioContext();
+                    } catch {
+                        return;
+                    }
                 }
+                if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
             }
 
             playTone(freq, type = 'sine', duration = 0.1, startVol = 0.1) {
@@ -470,9 +477,17 @@
         const touchDuck = document.getElementById('touchDuck');
 
         // State variables
-        let gameState = 'START'; // START, PLAYING, GAMEOVER
+        let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+        let framePending = false;
         let score = 0;
-        let highScore = parseInt(localStorage.getItem('devops_runner_highscore') || '0');
+        const highScoreKey = 'devops_runner_highscore';
+        let highScore = 0;
+        try {
+            const savedScore = Number(localStorage.getItem(highScoreKey));
+            if (Number.isSafeInteger(savedScore) && savedScore > 0) highScore = savedScore;
+        } catch {
+            // Keep scores in memory when the browser blocks storage.
+        }
         highScoreVal.innerText = highScore;
 
         let gameSpeed = 5.5;
@@ -523,9 +538,8 @@
         });
 
         // --- INPUT HANDLERS ---
-        const keys = {};
-
         window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return;
             if (e.code === 'Space' || e.code === 'ArrowUp') {
                 e.preventDefault();
                 sfx.init();
@@ -535,11 +549,13 @@
                 e.preventDefault();
                 player.isDucking = true;
             }
-            if (e.code === 'KeyP' && gameState === 'PLAYING') {
-                gameState = 'PAUSED';
-            } else if (e.code === 'KeyP' && gameState === 'PAUSED') {
-                gameState = 'PLAYING';
-                requestAnimationFrame(gameLoop);
+            if (e.code === 'KeyP' && !e.repeat) {
+                if (gameState === 'PLAYING') {
+                    gameState = 'PAUSED';
+                } else if (gameState === 'PAUSED') {
+                    gameState = 'PLAYING';
+                    scheduleFrame();
+                }
             }
         });
 
@@ -548,6 +564,7 @@
                 player.isDucking = false;
             }
         });
+        window.addEventListener('blur', () => { player.isDucking = false; });
 
         function triggerJump() {
             if (gameState === 'START') {
@@ -570,23 +587,33 @@
         touchJump.addEventListener('touchstart', (e) => { e.preventDefault(); sfx.init(); triggerJump(); });
         touchDuck.addEventListener('touchstart', (e) => { e.preventDefault(); player.isDucking = true; });
         touchDuck.addEventListener('touchend', (e) => { e.preventDefault(); player.isDucking = false; });
+        touchDuck.addEventListener('touchcancel', () => { player.isDucking = false; });
 
-        startBtn.addEventListener('click', () => { sfx.init(); startGame(); });
-        restartBtn.addEventListener('click', () => { sfx.init(); restartGame(); });
+        startBtn.addEventListener('click', () => { sfx.init(); startGame(); startBtn.blur(); });
+        restartBtn.addEventListener('click', () => { sfx.init(); restartGame(); restartBtn.blur(); });
 
         // --- GAME CONTROL FUNCTIONS ---
+        function scheduleFrame() {
+            if (framePending) return;
+            framePending = true;
+            requestAnimationFrame(() => {
+                framePending = false;
+                gameLoop();
+            });
+        }
+
         function startGame() {
             gameState = 'PLAYING';
             startOverlay.style.display = 'none';
             resetData();
-            requestAnimationFrame(gameLoop);
+            scheduleFrame();
         }
 
         function restartGame() {
             gameState = 'PLAYING';
             gameOverOverlay.style.display = 'none';
             resetData();
-            requestAnimationFrame(gameLoop);
+            scheduleFrame();
         }
 
         function resetData() {
@@ -600,7 +627,8 @@
             obstacles = [];
             collectibles = [];
             particles = [];
-            player.y = groundY - player.normalHeight;
+            player.height = player.normalHeight;
+            player.y = groundY - player.height;
             player.velocityY = 0;
             player.isJumping = false;
             player.isDucking = false;
@@ -609,12 +637,18 @@
 
         function triggerGameOver(reason) {
             gameState = 'GAMEOVER';
+            slaPercent = 0;
+            updateHUD();
             sfx.crash();
             createParticles(player.x + player.width / 2, player.y + player.height / 2, 25, '#ef4444');
             
-            if (score > highScore) {
+            if (Math.floor(score) > highScore) {
                 highScore = Math.floor(score);
-                localStorage.setItem('devops_runner_highscore', highScore.toString());
+                try {
+                    localStorage.setItem(highScoreKey, highScore.toString());
+                } catch {
+                    // The current session still shows the new high score.
+                }
                 highScoreVal.innerText = highScore;
             }
 
@@ -644,8 +678,7 @@
             
             let obstacle = {
                 type: chosen,
-                x: canvas.width + 20,
-                passed: false
+                x: canvas.width + 20
             };
 
             if (chosen === 'BUG_404') {
@@ -669,7 +702,7 @@
                 obstacle.color = '#e11d48';
             } else if (chosen === 'DDOS_WAVE') {
                 // Flying high obstacle - DUCK under!
-                obstacle.y = groundY - 80;
+                obstacle.y = groundY - 72;
                 obstacle.width = 44;
                 obstacle.height = 30;
                 obstacle.label = 'DDoS';
@@ -700,6 +733,8 @@
         function updateHUD() {
             scoreVal.innerText = Math.floor(score);
             slaVal.innerText = slaPercent.toFixed(3) + '%';
+            slaVal.classList.toggle('green', slaPercent > 0);
+            slaVal.classList.toggle('red', slaPercent === 0);
             
             if (hasShield) {
                 buffVal.innerText = '🛡️ SHIELD';
@@ -733,22 +768,18 @@
             updateHUD();
 
             // Player Physics
-            if (player.isDucking) {
-                player.height = player.duckHeight;
-                player.y = groundY - player.duckHeight;
-            } else {
-                player.height = player.normalHeight;
-                if (player.isJumping) {
-                    player.y += player.velocityY;
-                    player.velocityY += player.gravity;
-
-                    if (player.y >= groundY - player.normalHeight) {
-                        player.y = groundY - player.normalHeight;
-                        player.isJumping = false;
-                        player.velocityY = 0;
-                    }
+            let feetY = player.y + player.height;
+            if (player.isJumping) {
+                feetY += player.velocityY;
+                player.velocityY += player.gravity;
+                if (feetY >= groundY) {
+                    feetY = groundY;
+                    player.isJumping = false;
+                    player.velocityY = 0;
                 }
             }
+            player.height = player.isDucking ? player.duckHeight : player.normalHeight;
+            player.y = feetY - player.height;
 
             // Spawn Spacing
             if (frameCount % Math.max(70, Math.floor(140 - gameSpeed * 5)) === 0) {
@@ -985,18 +1016,13 @@
                     }
                 }
 
-                // Check passed obstacle for SLA calculation
-                if (!obs.passed && obs.x + obs.width < player.x) {
-                    obs.passed = true;
-                }
-
                 // Remove offscreen
                 if (obs.x + obs.width < 0) {
                     obstacles.splice(i, 1);
                 }
             }
 
-            requestAnimationFrame(gameLoop);
+            scheduleFrame();
         }
     </script>
 </body>

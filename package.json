@@ -1,0 +1,13 @@
+{
+  "name": "devops-webapp",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pretest": "npm run build",
+    "test": "playwright test",
+    "check:deployment": "node scripts/check-deployment.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

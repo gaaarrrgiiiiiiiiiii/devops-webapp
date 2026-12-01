@@ -2,38 +2,51 @@ name: CI Pipeline
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --workers=1
 
-      - name: Build
+  notify:
+    needs: test
+    if: ${{ always() && github.event_name == 'push' && (needs.test.result == 'success' || needs.test.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Notify Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TEST_RESULT: ${{ needs.test.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          echo "Build started"
-          test -f index.html
-          echo "Build successful"
+          if [[ -z "$SLACK_WEBHOOK_URL" ]]; then
+            echo "::notice::Slack notifications are disabled because SLACK_WEBHOOK_URL is unset."
+            exit 0
+          fi
 
-      - name: Success notification
-        if: success()
-        run: |
-          curl -X POST \
-          -H 'Content-type: application/json' \
-          --data '{"text":"✅ CI Build Successful for devops-webapp"}' \
-          "${{ secrets.SLACK_WEBHOOK_URL }}"
-
-      - name: Failure notification
-        if: failure()
-        run: |
-          curl -X POST \
-          -H 'Content-type: application/json' \
-          --data '{"text":"❌ CI Build Failed for devops-webapp"}' \
-          "${{ secrets.SLACK_WEBHOOK_URL }}"
+          payload=$(jq -n --arg result "$TEST_RESULT" --arg url "$RUN_URL" \
+            '{text: ("DevOps Runner browser tests: " + $result + " — " + $url)}')
+          response=$(curl --fail --silent --show-error --max-time 20 \
+            --header 'Content-Type: application/json' --data "$payload" -- "$SLACK_WEBHOOK_URL")
+          if [[ "$response" != "ok" ]]; then
+            echo "::error::Slack did not confirm notification delivery."
+            exit 1
+          fi
