@@ -2,3 +2,18 @@
 /node_modules/
 /playwright-report/
 /test-results/
+
+# Local hosting metadata, credentials, and keys
+.netlify/
+.vercel/
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
